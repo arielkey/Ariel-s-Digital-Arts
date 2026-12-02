@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { createPrintfulOrder } from "@/lib/printful";
 import { supabaseAdmin } from "@/lib/supabase";
+import { logOrder } from "@/lib/order-log";
 
 function escapeHtml(value: string) {
   return value
@@ -104,6 +105,8 @@ export async function POST(req: NextRequest) {
 
     let fulfillment = "No Printful items in this order.";
     let needsAttention = false;
+    let printfulOrderId: number | null = null;
+    let printfulStatus: string | null = null;
 
     if (printfulItems.length > 0) {
       if (hasShipping && shipping && address) {
@@ -119,6 +122,8 @@ export async function POST(req: NextRequest) {
             email: session.customer_details?.email ?? undefined,
           });
           const order = created?.result;
+          printfulOrderId = typeof order?.id === "number" ? order.id : null;
+          printfulStatus = typeof order?.status === "string" ? order.status : null;
           fulfillment = `Sent to Printful (order ${order?.id ?? "?"}, status: ${order?.status ?? "unknown"}).`;
           if (order?.status === "draft") {
             fulfillment += " It is still a draft and was NOT submitted for printing.";
@@ -167,6 +172,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await logOrder(session, { printfulOrderId, printfulStatus, fulfillmentNote: fulfillment, needsAttention });
     await notifyOwner(session, fulfillment, needsAttention);
   }
 
