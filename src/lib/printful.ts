@@ -175,13 +175,14 @@ export async function createPrintfulOrder(
   const headers = printfulHeaders();
   if (!headers) throw new Error("Printful is not configured.");
 
-  const res = await fetch(`${PRINTFUL_API_BASE}/orders`, {
+  // `confirm` must be a query parameter: Printful ignores it in the body, and
+  // the order then stays an unsubmitted draft that never prints or ships.
+  const res = await fetch(`${PRINTFUL_API_BASE}/orders?confirm=true`, {
     method: "POST",
     headers: { ...headers, "Content-Type": "application/json" },
     body: JSON.stringify({
       recipient,
       items: items.map((i) => ({ sync_variant_id: i.variantId, quantity: i.quantity })),
-      confirm: true,
     }),
   });
 
