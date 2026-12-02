@@ -42,6 +42,8 @@ interface PrintfulSyncProductSummary {
 
 interface PrintfulSyncVariant {
   id: number;
+  /** Printful catalog variant id — what the shipping-rate API needs (distinct from the store's sync variant id). */
+  variant_id?: number;
   name: string;
   retail_price: string;
   currency: string;
@@ -154,6 +156,47 @@ export async function getPrintfulVariant(syncVariantId: number) {
   if (!res.ok) return null;
   const json = await res.json();
   return json.result as PrintfulSyncVariant;
+}
+
+/**
+ * Printful's standard flat shipping rate is the same anywhere in the
+ * contiguous US, Alaska and Hawaii (verified), so a fixed reference address
+ * gives the right US price before the customer has entered theirs.
+ */
+const SHIPPING_QUOTE_DESTINATION = { country_code: "US", state_code: "CO", zip: "80908" };
+
+/**
+ * Printful's STANDARD shipping cost in cents for the given cart, or null if
+ * the rate can't be fetched (callers then fall back to a safe flat price).
+ */
+export async function getPrintfulShippingCents(
+  items: { catalogVariantId: number; quantity: number }[]
+): Promise<number | null> {
+  const headers = printfulHeaders();
+  if (!headers || items.length === 0) return null;
+
+  try {
+    const res = await fetch(`${PRINTFUL_API_BASE}/shipping/rates`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        recipient: SHIPPING_QUOTE_DESTINATION,
+        items: items.map((i) => ({ variant_id: i.catalogVariantId, quantity: i.quantity })),
+      }),
+    });
+    if (!res.ok) {
+      console.error("Printful shipping-rate lookup failed", res.status);
+      return null;
+    }
+    const json = (await res.json()) as { result?: { id: string; rate: string }[] };
+    const rates = json.result ?? [];
+    const standard = rates.find((r) => r.id === "STANDARD") ?? rates[0];
+    const cents = standard ? Math.round(Number(standard.rate) * 100) : NaN;
+    return Number.isFinite(cents) && cents > 0 ? cents : null;
+  } catch (err) {
+    console.error("Printful shipping-rate lookup failed", err);
+    return null;
+  }
 }
 
 interface PrintfulOrderRecipient {

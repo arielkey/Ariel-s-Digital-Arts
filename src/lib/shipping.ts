@@ -1,10 +1,29 @@
 /**
- * Flat-rate shipping. Shop items are fulfilled and shipped by Printful;
- * original art is packed and mailed individually by hand, so its cost
- * scales with canvas size rather than being a single flat fee.
+ * Shipping. Shop items are fulfilled and shipped by Printful, so their
+ * shipping is priced from Printful's own rate for the exact cart (passed
+ * through with a small cushion). Original art is packed and mailed by hand,
+ * so its cost scales with canvas size instead.
  */
 
-export const SHOP_SHIPPING_CENTS = 699;
+/**
+ * Cushion on top of Printful's shipping rate: covers the sales tax Printful
+ * adds to its shipping charge and the card fee on the shipping amount.
+ */
+const PRINTFUL_SHIPPING_MARKUP = 1.08;
+
+/** Customer-facing shipping in cents for a cart's shop items, from Printful's rate, rounded up to the next 50¢. */
+export function shopShippingFromPrintfulCents(printfulRateCents: number): number {
+  return Math.ceil((printfulRateCents * PRINTFUL_SHIPPING_MARKUP) / 50) * 50;
+}
+
+/**
+ * Used only when Printful's rate can't be fetched at checkout. Deliberately
+ * above every real rate (first item + extras, even mixed carts) so a
+ * temporary Printful outage never loses money on an order.
+ */
+export function shopShippingFallbackCents(totalQuantity: number): number {
+  return 1299 + 500 * Math.max(0, totalQuantity - 1);
+}
 
 const ART_SHIPPING_TIERS: { maxLongestSideInches: number; cents: number }[] = [
   { maxLongestSideInches: 12, cents: 1000 },

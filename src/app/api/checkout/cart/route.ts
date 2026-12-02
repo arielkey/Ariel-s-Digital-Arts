@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
-import { getPrintfulVariant, isPrintfulConfigured } from "@/lib/printful";
+import { getPrintfulShippingCents, getPrintfulVariant, isPrintfulConfigured } from "@/lib/printful";
 import { supabase } from "@/lib/supabase";
 import { createClient } from "@/lib/auth/server";
 import { shopProducts as placeholderProducts, featuredArt as placeholderArt } from "@/lib/placeholder-data";
-import { SHOP_SHIPPING_CENTS, getArtShippingCents } from "@/lib/shipping";
+import { getArtShippingCents, shopShippingFallbackCents, shopShippingFromPrintfulCents } from "@/lib/shipping";
 import type { Profile } from "@/lib/types";
 
 /**
@@ -85,6 +85,9 @@ export async function POST(req: NextRequest) {
   const printfulItems: { variantId: number; quantity: number }[] = [];
   const artPieceIds: string[] = [];
   let hasShopItem = false;
+  let shopQuantity = 0;
+  let allShopItemsQuotable = true;
+  const printfulQuoteItems: { catalogVariantId: number; quantity: number }[] = [];
   let artShippingCents = 0;
 
   for (const item of items) {
@@ -95,6 +98,7 @@ export async function POST(req: NextRequest) {
       let unitAmount: number;
       let image: string | undefined;
       let variantId: number | null = null;
+      let catalogVariantId: number | null = null;
 
       if (isPrintfulConfigured()) {
         const numericId = Number(item.id);
@@ -106,6 +110,7 @@ export async function POST(req: NextRequest) {
         unitAmount = Math.round(Number(live.retail_price) * 100);
         image = live.product?.image;
         variantId = numericId;
+        catalogVariantId = live.variant_id ?? null;
       } else {
         const product = placeholderProducts.find((p) => p.id === item.id);
         if (!product) {
@@ -125,6 +130,9 @@ export async function POST(req: NextRequest) {
         quantity,
       });
       if (variantId !== null) printfulItems.push({ variantId, quantity });
+      if (catalogVariantId !== null) printfulQuoteItems.push({ catalogVariantId, quantity });
+      else allShopItemsQuotable = false;
+      shopQuantity += quantity;
       hasShopItem = true;
     } else {
       let title: string;
@@ -178,14 +186,25 @@ export async function POST(req: NextRequest) {
 
   const customerId = await getOrCreateStripeCustomer();
 
-  const shippingCents = (hasShopItem ? SHOP_SHIPPING_CENTS : 0) + artShippingCents;
+  // Shop items ship from Printful at Printful's own price for this exact cart
+  // (plus a small cushion), so an order never costs more to ship than the
+  // customer paid. A safe flat price is used only if Printful can't answer.
+  let shopShippingCents = 0;
+  if (hasShopItem) {
+    const quoted = allShopItemsQuotable ? await getPrintfulShippingCents(printfulQuoteItems) : null;
+    shopShippingCents =
+      quoted !== null ? shopShippingFromPrintfulCents(quoted) : shopShippingFallbackCents(shopQuantity);
+  }
+  const shippingCents = shopShippingCents + artShippingCents;
 
   try {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items: lineItems,
       automatic_tax: { enabled: true },
-      shipping_address_collection: { allowed_countries: ["US", "CA"] },
+      // Printful's shipping to Canada costs more than to the US, and Checkout
+      // can't price by country, so shop items ship to the US only.
+      shipping_address_collection: { allowed_countries: hasShopItem ? ["US"] : ["US", "CA"] },
       shipping_options: [
         {
           shipping_rate_data: {

@@ -4,9 +4,9 @@ const shippingPolicy: LegalDocByLocale = {
   en: {
     title: "Shipping Policy",
     effectiveDateLabel: "Effective date:",
-    effectiveDate: "September 28, 2026",
+    effectiveDate: "December 1, 2026",
     intro:
-      "We ship to the United States and internationally. Shipping costs and estimated delivery times are shown at checkout before you pay.",
+      "We ship original artwork to the United States and Canada. Print-on-demand items currently ship within the United States only. Shipping costs and estimated delivery times are shown at checkout before you pay.",
     sections: [
       {
         heading: "1. Who ships your order",
@@ -70,9 +70,9 @@ const shippingPolicy: LegalDocByLocale = {
   es: {
     title: "Política de Envíos",
     effectiveDateLabel: "Fecha de entrada en vigor:",
-    effectiveDate: "28 de septiembre de 2026",
+    effectiveDate: "1 de diciembre de 2026",
     intro:
-      "Enviamos a Estados Unidos e internacionalmente. Los costos de envío y los tiempos estimados de entrega se muestran al finalizar la compra, antes de pagar.",
+      "Enviamos obras de arte originales a Estados Unidos y Canadá. Los artículos bajo demanda, por ahora, se envían solo dentro de Estados Unidos. Los costos de envío y los tiempos estimados de entrega se muestran al finalizar la compra, antes de pagar.",
     sections: [
       {
         heading: "1. Quién envía tu pedido",
@@ -140,9 +140,9 @@ const shippingPolicy: LegalDocByLocale = {
   ar: {
     title: "سياسة الشحن",
     effectiveDateLabel: "تاريخ السريان:",
-    effectiveDate: "28 سبتمبر 2026",
+    effectiveDate: "1 ديسمبر 2026",
     intro:
-      "نقوم بالشحن داخل الولايات المتحدة وإلى خارجها. تظهر تكاليف الشحن والمواعيد التقديرية للتسليم عند إتمام الطلب، قبل الدفع.",
+      "نشحن الأعمال الفنية الأصلية إلى الولايات المتحدة وكندا. أما المنتجات المُنفَّذة عند الطلب فتُشحن حاليًا داخل الولايات المتحدة فقط. تظهر تكاليف الشحن والمواعيد التقديرية للتسليم عند إتمام الطلب، قبل الدفع.",
     sections: [
       {
         heading: "١. من يقوم بشحن طلبك",
